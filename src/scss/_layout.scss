@@ -1,0 +1,93 @@
+header {
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  height: 46px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  gap: 16px;
+  flex-shrink: 0;
+}
+
+.logo {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--accent);
+  letter-spacing: 2px;
+
+  span {
+    color: var(--text-dim);
+  }
+
+  sub {
+    font-size: 9px;
+    color: var(--accent3);
+    vertical-align: top;
+    margin-left: 2px;
+  }
+}
+
+.header-tools {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+  align-items: center;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+.canvas-wrap {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+#three-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.mode-indicator {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: rgba(10, 12, 16, 0.9);
+  border: 1px solid var(--border);
+  padding: 5px 12px;
+  font-size: 10px;
+  pointer-events: none;
+  letter-spacing: 1px;
+
+  &.place {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  &.erase {
+    border-color: var(--accent2);
+    color: var(--accent2);
+  }
+
+  &.select {
+    border-color: var(--accent4);
+    color: var(--accent4);
+  }
+}
+
+.debug-badge {
+  position: absolute;
+  pointer-events: none;
+  font-family: 'Space Mono', monospace;
+  font-size: 8px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.82);
+  padding: 2px 5px;
+  white-space: nowrap;
+  border-left: 2px solid var(--accent);
+}

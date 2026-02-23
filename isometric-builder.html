@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ISO MAP BUILDER v2</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap');
+  :root {
+    --bg:#0a0c10; --surface:#111420; --panel:#161a26; --border:#252a3d;
+    --accent:#4fffb0; --accent2:#ff6b6b; --accent3:#ffd166; --accent4:#6b9fff;
+    --text:#c8cfe8; --text-dim:#5a6080;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'Space Mono',monospace;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  header{display:flex;align-items:center;padding:0 16px;height:46px;background:var(--surface);border-bottom:1px solid var(--border);gap:16px;flex-shrink:0}
+  .logo{font-family:'Syne',sans-serif;font-weight:800;font-size:15px;color:var(--accent);letter-spacing:2px}
+  .logo span{color:var(--text-dim)} .logo sub{font-size:9px;color:var(--accent3);vertical-align:top;margin-left:2px}
+  .header-tools{display:flex;gap:6px;margin-left:auto;align-items:center}
+  .btn{background:var(--panel);border:1px solid var(--border);color:var(--text);padding:5px 12px;font-family:'Space Mono',monospace;font-size:10px;cursor:pointer;transition:all .15s;letter-spacing:.5px}
+  .btn:hover{border-color:var(--accent);color:var(--accent)} .btn.active{background:var(--accent);color:#000;border-color:var(--accent)}
+  .btn.danger:hover{border-color:var(--accent2);color:var(--accent2)} .btn.success{background:var(--accent);color:#000}
+  .btn.success:hover{background:#3de89a}
+  .main{display:flex;flex:1;overflow:hidden}
+  .left-panel{width:230px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;flex-shrink:0}
+  .panel-section{border-bottom:1px solid var(--border);padding:12px}
+  .panel-title{font-family:'Syne',sans-serif;font-size:9px;letter-spacing:2px;color:var(--text-dim);margin-bottom:8px;text-transform:uppercase}
+  .building-list{display:flex;flex-direction:column;gap:3px}
+  .building-item{display:flex;align-items:center;gap:8px;padding:7px 8px;border:1px solid var(--border);cursor:pointer;transition:all .15s;background:var(--panel)}
+  .building-item:hover,.building-item.selected{border-color:var(--accent);background:rgba(79,255,176,.06)}
+  .building-preview{width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  .building-info{flex:1;min-width:0}
+  .building-name{font-size:10px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .building-size{font-size:8px;color:var(--text-dim);margin-top:1px}
+  .building-model-tag{font-size:7px;padding:1px 4px;margin-top:2px;display:inline-block}
+  .tag-procedural{background:rgba(107,159,255,.2);color:var(--accent4);border:1px solid rgba(107,159,255,.3)}
+  .tag-glb{background:rgba(79,255,176,.15);color:var(--accent);border:1px solid rgba(79,255,176,.3)}
+  .building-color{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+  .form-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;gap:6px}
+  .form-label{font-size:9px;color:var(--text-dim);flex:1}
+  .form-input{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:4px 7px;font-family:'Space Mono',monospace;font-size:10px;width:70px;text-align:center}
+  .form-input:focus{outline:none;border-color:var(--accent)}
+  .canvas-wrap{flex:1;position:relative;overflow:hidden}
+  #three-canvas{width:100%;height:100%;display:block}
+  .coord-overlay{position:absolute;bottom:10px;left:10px;background:rgba(10,12,16,.9);border:1px solid var(--border);padding:5px 10px;font-size:9px;color:var(--text-dim);pointer-events:none}
+  .coord-overlay span{color:var(--accent)}
+  .mode-indicator{position:absolute;top:10px;left:10px;background:rgba(10,12,16,.9);border:1px solid var(--border);padding:5px 12px;font-size:10px;pointer-events:none;letter-spacing:1px}
+  .mode-indicator.place{border-color:var(--accent);color:var(--accent)}
+  .mode-indicator.erase{border-color:var(--accent2);color:var(--accent2)}
+  .mode-indicator.select{border-color:var(--accent4);color:var(--accent4)}
+  .right-panel{width:250px;background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;flex-shrink:0}
+  .placed-item{display:flex;align-items:center;gap:7px;padding:5px 8px;border:1px solid transparent;cursor:pointer;font-size:9px;margin-bottom:2px;transition:all .1s}
+  .placed-item:hover{border-color:var(--border)} .placed-item.selected{border-color:var(--accent);background:rgba(79,255,176,.05)}
+  .placed-item-del{margin-left:auto;color:var(--text-dim);cursor:pointer;font-size:12px}
+  .placed-item-del:hover{color:var(--accent2)}
+  .debug-badge{position:absolute;pointer-events:none;font-family:'Space Mono',monospace;font-size:8px;color:#fff;background:rgba(0,0,0,.82);padding:2px 5px;white-space:nowrap;border-left:2px solid var(--accent)}
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:1000}
+  .modal-overlay.open{display:flex}
+  .modal{background:var(--surface);border:1px solid var(--border);width:700px;max-width:95vw;max-height:85vh;display:flex;flex-direction:column}
+  .modal-header{display:flex;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border);gap:10px}
+  .modal-title{font-family:'Syne',sans-serif;font-weight:800;font-size:13px;color:var(--accent);flex:1}
+  .modal-tabs{display:flex;border-bottom:1px solid var(--border)}
+  .modal-tab{padding:7px 16px;font-size:10px;cursor:pointer;color:var(--text-dim);border-bottom:2px solid transparent;transition:all .15s}
+  .modal-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+  .modal-body{flex:1;overflow:auto;padding:14px}
+  textarea.json-out{width:100%;height:300px;background:var(--bg);border:1px solid var(--border);color:#4fffb0;font-family:'Space Mono',monospace;font-size:10px;padding:10px;resize:none;line-height:1.6}
+  textarea.json-out:focus{outline:none;border-color:var(--accent)}
+  .modal-footer{padding:10px 16px;border-top:1px solid var(--border);display:flex;gap:6px;justify-content:flex-end}
+  ::-webkit-scrollbar{width:3px} ::-webkit-scrollbar-track{background:var(--bg)} ::-webkit-scrollbar-thumb{background:var(--border)}
+  .separator{height:1px;background:var(--border);margin:7px 0}
+  .tool-btn{background:var(--panel);border:1px solid var(--border);color:var(--text);padding:5px 8px;font-family:'Space Mono',monospace;font-size:10px;cursor:pointer;transition:all .15s;width:100%;text-align:left;margin-bottom:3px}
+  .tool-btn:hover{border-color:var(--accent);color:var(--accent)} .tool-btn.active{border-color:var(--accent);background:rgba(79,255,176,.08);color:var(--accent)}
+  .empty-list{font-size:9px;color:var(--text-dim);text-align:center;padding:16px;border:1px dashed var(--border)}
+  .stat-row{display:flex;justify-content:space-between;font-size:9px;margin-bottom:4px}
+  .stat-val{color:var(--accent)}
+  .shortcut-row{display:flex;justify-content:space-between;align-items:center;font-size:8px;color:var(--text-dim);margin-bottom:4px}
+  .kbd{display:inline-block;background:var(--bg);border:1px solid var(--border);font-size:8px;padding:1px 4px;color:var(--text-dim)}
+  /* PROCEDURAL EDITOR */
+  .layer-item{display:flex;align-items:center;gap:5px;padding:5px 7px;border:1px solid var(--border);margin-bottom:3px;background:var(--panel);font-size:9px;cursor:pointer;transition:all .1s}
+  .layer-item:hover{border-color:var(--accent4)} .layer-item.selected-layer{border-color:var(--accent);background:rgba(79,255,176,.06)}
+  .layer-type-badge{font-size:7px;padding:1px 5px;color:#000;font-weight:700;flex-shrink:0}
+  .shape-box{background:#6b9fff} .shape-cyl{background:#4fffb0} .shape-cone{background:#ffd166} .shape-sphere{background:#ff6b6b} .shape-roof{background:#cc8ef5}
+  .layer-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .layer-del{color:var(--text-dim);cursor:pointer;font-size:11px;flex-shrink:0} .layer-del:hover{color:var(--accent2)}
+  .shape-btns{display:flex;gap:3px;flex-wrap:wrap}
+  .shape-btn{flex:1;min-width:55px;background:var(--panel);border:1px solid var(--border);color:var(--text);padding:5px 3px;font-size:8px;cursor:pointer;text-align:center;transition:all .15s;font-family:'Space Mono',monospace}
+  .shape-btn:hover{border-color:var(--accent4);color:var(--accent4)}
+  .param-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px}
+  .param-item{display:flex;flex-direction:column;gap:2px}
+  .param-label{font-size:8px;color:var(--text-dim)}
+  .param-input{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:3px 5px;font-family:'Space Mono',monospace;font-size:9px;width:100%}
+  .param-input:focus{outline:none;border-color:var(--accent)}
+  .proc-section-title{font-size:8px;color:var(--text-dim);letter-spacing:1px;text-transform:uppercase;margin-bottom:5px;margin-top:9px}
+  .proc-section-title:first-child{margin-top:0}
+  .upload-zone{border:2px dashed var(--border);padding:18px;text-align:center;cursor:pointer;transition:all .2s;margin-top:8px}
+  .upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:rgba(79,255,176,.03)}
+  .upload-zone p{font-size:9px;color:var(--text-dim);line-height:1.8}
+  .upload-zone .uz-icon{font-size:22px;margin-bottom:5px}
+  .upload-zone .uz-name{font-size:10px;color:var(--accent);margin-top:4px}
+  .glb-note{font-size:8px;color:var(--text-dim);line-height:1.6;padding:6px;background:rgba(107,159,255,.06);border:1px solid rgba(107,159,255,.15);margin-top:6px}
+  .model-mode-row{display:flex;gap:4px;margin-bottom:8px}
+  .model-mode-btn{flex:1;background:var(--panel);border:1px solid var(--border);color:var(--text-dim);padding:5px;font-size:9px;cursor:pointer;text-align:center;transition:all .15s;font-family:'Space Mono',monospace}
+  .model-mode-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(79,255,176,.06)}
+  .color-picker-wrap{display:flex;align-items:center;gap:6px}
+  input[type=color]{width:28px;height:22px;border:1px solid var(--border);background:none;cursor:pointer;padding:1px}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .notif{position:fixed;bottom:20px;right:20px;background:var(--surface);border:1px solid var(--accent);padding:8px 16px;font-size:10px;color:var(--accent);z-index:9999;opacity:0;transition:opacity .3s;pointer-events:none}
+  .notif.show{opacity:1}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">ISO<span>::</span>MAP <sub>v2</sub></div>
+  <div class="header-tools">
+    <button class="btn" id="btnToggleDebug" onclick="toggleDebug()">DEBUG: ON</button>
+    <button class="btn success" onclick="openExportMapModal()">⬇ EXPORT MAP</button>
+    <button class="btn" onclick="openModal()">JSON</button>
+    <button class="btn" onclick="openImport()">IMPORT</button>
+    <button class="btn danger" onclick="clearAll()">CLEAR ALL</button>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- LEFT -->
+  <div class="left-panel">
+    <div class="panel-section">
+      <div class="panel-title">MAP CONFIG</div>
+      <div class="form-row"><span class="form-label">Grid Cols</span><input type="number" class="form-input" id="cfgCols" value="12" min="4" max="32"></div>
+      <div class="form-row"><span class="form-label">Grid Rows</span><input type="number" class="form-input" id="cfgRows" value="12" min="4" max="32"></div>
+      <div class="form-row"><span class="form-label">Tile Size</span><input type="number" class="form-input" id="cfgTileSize" value="2" min="1" max="5" step="0.5"></div>
+      <button class="btn" style="width:100%;margin-top:5px" onclick="applyGridConfig()">APPLY GRID</button>
+    </div>
+    <div class="panel-section">
+      <div class="panel-title">TOOL MODE</div>
+      <button class="tool-btn active" id="btnPlace" onclick="setMode('place')">✚ PLACE BUILDING</button>
+      <button class="tool-btn" id="btnErase" onclick="setMode('erase')">✕ ERASE</button>
+      <button class="tool-btn" id="btnSelect" onclick="setMode('select')">◈ SELECT</button>
+    </div>
+    <div class="panel-section" style="flex:1">
+      <div class="panel-title">BUILDING PALETTE</div>
+      <div class="building-list" id="buildingList"></div>
+      <div class="separator"></div>
+      <button class="btn" style="width:100%;font-size:9px" onclick="openBuildingEditor(null)">+ NEW BUILDING TYPE</button>
+    </div>
+    <div class="panel-section">
+      <div class="panel-title">SHORTCUTS</div>
+      <div class="shortcut-row"><span>Move cursor</span><span><span class="kbd">WASD</span>/<span class="kbd">↑↓←→</span></span></div>
+      <div class="shortcut-row"><span>Confirm action</span><span><span class="kbd">Enter</span></span></div>
+      <div class="shortcut-row"><span>Place/Erase/Select</span><span><span class="kbd">P</span><span class="kbd">E</span><span class="kbd">S</span></span></div>
+      <div class="shortcut-row"><span>Toggle Debug</span><span class="kbd">D</span></div>
+      <div class="shortcut-row"><span>Delete selected</span><span class="kbd">Del</span></div>
+      <div class="shortcut-row"><span>Pan</span><span>Mid/Right drag</span></div>
+      <div class="shortcut-row"><span>Zoom</span><span>Scroll</span></div>
+    </div>
+  </div>
+
+  <!-- CANVAS -->
+  <div class="canvas-wrap" id="canvasWrap">
+    <canvas id="three-canvas"></canvas>
+    <!-- FFT-style tactical cursor HUD -->
+    <div id="cursorHud" style="position:absolute;bottom:12px;left:12px;background:rgba(10,12,16,.96);border:1px solid var(--border);padding:10px 14px;font-size:9px;pointer-events:none;min-width:200px;line-height:1">
+      <div style="display:flex;justify-content:space-between;margin-bottom:5px">
+        <span style="color:var(--text-dim)"><span id="cursorBlink" style="display:inline-block;width:6px;height:6px;background:var(--accent);border-radius:50%;margin-right:5px;vertical-align:middle"></span>CURSOR</span>
+        <span id="hudCoord" style="color:var(--accent);font-weight:700">( -, - )</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+        <span style="color:var(--text-dim)">TILE</span>
+        <span id="hudTile" style="color:var(--accent3)">EMPTY</span>
+      </div>
+      <div id="hudDetail" style="display:none;margin-top:6px;padding-top:6px;border-top:1px solid var(--border);color:var(--text-dim);font-size:8px;white-space:pre;line-height:1.7"></div>
+    </div>
+    <div class="mode-indicator place" id="modeIndicator">MODE: PLACE</div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="right-panel">
+    <div class="panel-section">
+      <div class="panel-title">STATISTICS</div>
+      <div class="stat-row"><span>Buildings placed</span><span class="stat-val" id="statCount">0</span></div>
+      <div class="stat-row"><span>Grid occupancy</span><span class="stat-val" id="statOcc">0%</span></div>
+    </div>
+    <div class="panel-section" id="selectedInfo" style="display:none">
+      <div class="panel-title">SELECTED</div>
+      <div id="selectedDetail" style="font-size:9px;line-height:1.9;color:var(--text-dim)"></div>
+      <div class="separator"></div>
+      <div style="display:flex;gap:4px">
+        <button class="btn" style="flex:1;font-size:9px" onclick="editSelectedType()">EDIT MODEL</button>
+        <button class="btn danger" style="flex:1;font-size:9px" onclick="deleteSelected()">DELETE</button>
+      </div>
+    </div>
+    <div class="panel-section" style="flex:1">
+      <div class="panel-title">PLACED OBJECTS</div>
+      <div id="placedList"><div class="empty-list">No buildings placed yet</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== BUILDING EDITOR MODAL ========== -->
+<div class="modal-overlay" id="buildingEditorModal">
+  <div class="modal" style="width:860px;max-width:99vw;max-height:92vh">
+    <div class="modal-header">
+      <div class="modal-title" id="beModalTitle">BUILDING TYPE EDITOR</div>
+      <button class="btn" onclick="closeBuildingEditor()">✕ CLOSE</button>
+    </div>
+    <div style="display:flex;height:540px;overflow:hidden">
+
+      <!-- Col 1: Base config -->
+      <div style="width:220px;border-right:1px solid var(--border);overflow-y:auto;padding:14px;flex-shrink:0">
+        <div class="panel-title">BASE INFO</div>
+        <div class="form-row"><span class="form-label">Name</span><input type="text" class="form-input" id="beName" style="width:120px" value="New Building"></div>
+        <div class="form-row"><span class="form-label">Emoji</span><input type="text" class="form-input" id="beEmoji" style="width:45px" value="🏢"></div>
+        <div class="form-row"><span class="form-label">Size W</span><input type="number" class="form-input" id="beSizeW" value="2" min="1" max="6" oninput="refreshProcPreview()"></div>
+        <div class="form-row"><span class="form-label">Size D</span><input type="number" class="form-input" id="beSizeD" value="2" min="1" max="6" oninput="refreshProcPreview()"></div>
+        <div class="form-row"><span class="form-label">Height</span><input type="number" class="form-input" id="beHeight" value="3" min="0.5" max="20" step="0.5" oninput="refreshProcPreview()"></div>
+        <div class="form-row">
+          <span class="form-label">Base Color</span>
+          <div class="color-picker-wrap">
+            <input type="color" id="beColor" value="#6b9fff" oninput="document.getElementById('beColorHex').value=this.value;refreshProcPreview()">
+            <input type="text" class="form-input" id="beColorHex" value="#6b9fff" style="width:70px" oninput="document.getElementById('beColor').value=this.value;refreshProcPreview()">
+          </div>
+        </div>
+        <div class="separator"></div>
+        <div class="panel-title">MODEL SOURCE</div>
+        <div class="model-mode-row">
+          <div class="model-mode-btn active" id="mmProcedural" onclick="setModelMode('procedural')">⬡ PROC</div>
+          <div class="model-mode-btn" id="mmGlb" onclick="setModelMode('glb')">↑ GLB</div>
+        </div>
+
+        <!-- GLB section -->
+        <div id="glbSection" style="display:none">
+          <div class="upload-zone" id="glbDropZone" onclick="document.getElementById('glbFileInput').click()">
+            <div class="uz-icon">📦</div>
+            <p>Drop .GLB / .GLTF<br>or click to browse</p>
+            <div class="uz-name" id="glbFileName"></div>
+          </div>
+          <input type="file" id="glbFileInput" accept=".glb,.gltf" style="display:none">
+          <div id="glbControls" style="display:none;flex-direction:column;gap:4px;margin-top:8px">
+            <div class="form-row"><span class="form-label">Scale</span><input type="number" class="param-input" id="glbScale" value="1" step="0.1" min="0.01" style="width:60px"></div>
+            <div class="form-row"><span class="form-label">Y Offset</span><input type="number" class="param-input" id="glbOffsetY" value="0" step="0.1" style="width:60px"></div>
+            <div class="form-row"><span class="form-label">Rotate Y°</span><input type="number" class="param-input" id="glbRotY" value="0" step="15" style="width:60px"></div>
+          </div>
+          <div class="glb-note">GLB data is stored as base64 in JSON. Max 5MB. For large assets, use URL-based loading in production.</div>
+        </div>
+
+        <!-- Procedural section -->
+        <div id="procSection">
+          <div class="panel-title" style="margin-top:8px">SHAPE LAYERS</div>
+          <div id="layerList"></div>
+          <div class="shape-btns" style="margin-top:5px">
+            <div class="shape-btn" onclick="addLayer('box')">▣ BOX</div>
+            <div class="shape-btn" onclick="addLayer('cylinder')">◎ CYL</div>
+            <div class="shape-btn" onclick="addLayer('cone')">△ CONE</div>
+            <div class="shape-btn" onclick="addLayer('sphere')">● SPH</div>
+            <div class="shape-btn" onclick="addLayer('roof')">⌂ ROOF</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Col 2: Layer params -->
+      <div style="width:210px;border-right:1px solid var(--border);overflow-y:auto;padding:14px;flex-shrink:0" id="layerParamPanel">
+        <div class="panel-title">LAYER PARAMS</div>
+        <div id="layerParams"><div class="empty-list">Select a layer</div></div>
+      </div>
+
+      <!-- Col 3: 3D Preview -->
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;background:#070911">
+        <div style="font-size:9px;color:var(--text-dim);letter-spacing:2px;margin-bottom:8px">LIVE PREVIEW — drag to rotate</div>
+        <canvas id="procPreviewCanvas" width="310" height="340" style="border:1px solid var(--border)"></canvas>
+        <div style="display:flex;gap:5px;margin-top:8px">
+          <button class="btn" style="font-size:8px" onclick="procPreviewReset()">RESET VIEW</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn success" onclick="saveBuildingType()">SAVE BUILDING TYPE</button>
+      <button class="btn" onclick="closeBuildingEditor()">CANCEL</button>
+    </div>
+  </div>
+</div>
+
+<!-- Export Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">MAP DATA EXPORT</div><button class="btn" onclick="closeModal()">✕</button></div>
+    <div class="modal-tabs">
+      <div class="modal-tab active" onclick="switchTab('json')" id="tabJson">MAP JSON</div>
+      <div class="modal-tab" onclick="switchTab('renderer')" id="tabRenderer">RENDERER JS</div>
+    </div>
+    <div class="modal-body"><textarea class="json-out" id="jsonOutput" readonly></textarea></div>
+    <div class="modal-footer">
+      <button class="btn success" onclick="copyOutput()">COPY</button>
+      <button class="btn success" onclick="downloadOutput()">DOWNLOAD</button>
+      <button class="btn" onclick="closeModal()">CLOSE</button>
+    </div>
+  </div>
+</div>
+
+<!-- Import Modal -->
+<div class="modal-overlay" id="importModal">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">IMPORT MAP JSON</div><button class="btn" onclick="closeImport()">✕</button></div>
+    <div class="modal-body"><textarea class="json-out" id="importInput" placeholder="Paste map JSON here..."></textarea></div>
+    <div class="modal-footer"><button class="btn success" onclick="doImport()">IMPORT</button><button class="btn" onclick="closeImport()">CANCEL</button></div>
+  </div>
+</div>
+
+<div class="notif" id="notif"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ==========================================================
+//   ISO MAP BUILDER v2  —  Procedural + GLB Model System
+// ==========================================================
+
+let scene, camera, renderer, raycaster;
+let gridHelper;
+let GRID_COLS=12, GRID_ROWS=12, TILE_SIZE=2;
+let currentMode='place';
+let selectedBuildingType=null;
+let selectedPlacedId=null;
+let debugMode=true;
+let currentExportTab='json';
+let mapState={grid:{}, placed:{}};
+let placedMeshes={};
+let gridTileMeshes={};
+let previewGroup=null;
+let lastHoverCell={col:-1,row:-1};
+let idCounter=1;
+
+// ── Default building types with procedureDef ──
+let buildingTypes=[
+  {id:'residential',name:'Residential',emoji:'🏠',sizeW:1,sizeD:1,height:2.5,color:'#4fffb0',modelMode:'procedural',
+   procedureDef:[
+    {id:'l1',type:'box',label:'Main Body',wx:.78,wy:1,wz:.78,ox:0,oy:.5,oz:0,color:'#4fffb0',roughness:.7,metalness:0},
+    {id:'l2',type:'roof',label:'Roof',wx:.9,wy:.5,wz:.9,ox:0,oy:1.05,oz:0,color:'#e07820',roughness:.5,metalness:0},
+    {id:'l3',type:'box',label:'Door',wx:.15,wy:.25,wz:.05,ox:0,oy:.125,oz:.41,color:'#6b3a18',roughness:.9,metalness:0},
+   ]},
+  {id:'office',name:'Office Tower',emoji:'🏢',sizeW:2,sizeD:2,height:6,color:'#6b9fff',modelMode:'procedural',
+   procedureDef:[
+    {id:'l1',type:'box',label:'Podium',wx:.9,wy:.18,wz:.9,ox:0,oy:.09,oz:0,color:'#2d4060',roughness:.4,metalness:.2},
+    {id:'l2',type:'box',label:'Tower',wx:.72,wy:1,wz:.72,ox:0,oy:.59,oz:0,color:'#6b9fff',roughness:.1,metalness:.3},
+    {id:'l3',type:'box',label:'Band1',wx:.78,wy:.04,wz:.78,ox:0,oy:.32,oz:0,color:'#3a5898',roughness:.3,metalness:.1},
+    {id:'l4',type:'box',label:'Band2',wx:.78,wy:.04,wz:.78,ox:0,oy:.65,oz:0,color:'#3a5898',roughness:.3,metalness:.1},
+    {id:'l5',type:'cylinder',label:'Spire',rx:.03,ry:.2,rz:.03,ox:0,oy:1.1,oz:0,color:'#aac4ff',roughness:.2,metalness:.5},
+   ]},
+  {id:'park',name:'Park',emoji:'🌳',sizeW:2,sizeD:2,height:1.8,color:'#5dde5d',modelMode:'procedural',
+   procedureDef:[
+    {id:'l1',type:'box',label:'Ground',wx:.96,wy:.04,wz:.96,ox:0,oy:.02,oz:0,color:'#2d5e2d',roughness:.95,metalness:0},
+    {id:'l2',type:'cylinder',label:'Trunk',rx:.055,ry:.28,rz:.055,ox:0,oy:.14,oz:0,color:'#6b4226',roughness:1,metalness:0},
+    {id:'l3',type:'sphere',label:'Canopy A',rx:.38,ry:.44,rz:.38,ox:0,oy:.72,oz:0,color:'#5dde5d',roughness:.9,metalness:0},
+    {id:'l4',type:'sphere',label:'Canopy B',rx:.26,ry:.3,rz:.26,ox:.22,oy:.62,oz:.1,color:'#45c245',roughness:.9,metalness:0},
+   ]},
+  {id:'shop',name:'Shop',emoji:'🏪',sizeW:1,sizeD:2,height:2.5,color:'#ffd166',modelMode:'procedural',
+   procedureDef:[
+    {id:'l1',type:'box',label:'Body',wx:.85,wy:.75,wz:.85,ox:0,oy:.375,oz:0,color:'#ffd166',roughness:.6,metalness:0},
+    {id:'l2',type:'box',label:'Awning',wx:.95,wy:.06,wz:.38,ox:0,oy:.82,oz:.32,color:'#e08020',roughness:.7,metalness:0},
+    {id:'l3',type:'box',label:'Signboard',wx:.5,wy:.14,wz:.04,ox:0,oy:.68,oz:.44,color:'#fffdd0',roughness:.5,metalness:0},
+    {id:'l4',type:'roof',label:'Flat Roof',wx:.9,wy:.07,wz:.9,ox:0,oy:.82,oz:0,color:'#b38000',roughness:.8,metalness:0},
+   ]},
+  {id:'factory',name:'Factory',emoji:'🏭',sizeW:3,sizeD:2,height:4,color:'#ff9f43',modelMode:'procedural',
+   procedureDef:[
+    {id:'l1',type:'box',label:'Main Hall',wx:.88,wy:.5,wz:.88,ox:0,oy:.25,oz:0,color:'#888',roughness:.8,metalness:.1},
+    {id:'l2',type:'box',label:'Side Block',wx:.44,wy:.38,wz:.68,ox:.38,oy:.19,oz:0,color:'#777',roughness:.8,metalness:.1},
+    {id:'l3',type:'cylinder',label:'Chimney 1',rx:.07,ry:.7,rz:.07,ox:-.18,oy:.6,oz:0,color:'#555',roughness:.9,metalness:0},
+    {id:'l4',type:'cylinder',label:'Chimney 2',rx:.065,ry:.55,rz:.065,ox:.18,oy:.525,oz:0,color:'#555',roughness:.9,metalness:0},
+    {id:'l5',type:'cylinder',label:'Chimney Top',rx:.09,ry:.06,rz:.09,ox:-.18,oy:.97,oz:0,color:'#333',roughness:.9,metalness:0},
+   ]},
+  {id:'hospital',name:'Hospital',emoji:'🏥',sizeW:2,sizeD:3,height:5,color:'#ff6b6b',modelMode:'procedural',
+   procedureDef:[
+    {id:'l1',type:'box',label:'Main Body',wx:.84,wy:.75,wz:.84,ox:0,oy:.375,oz:0,color:'#f0f0f0',roughness:.45,metalness:0},
+    {id:'l2',type:'box',label:'Upper Wing',wx:.62,wy:.3,wz:.62,ox:0,oy:.9,oz:0,color:'#e0e0e0',roughness:.45,metalness:0},
+    {id:'l3',type:'box',label:'Cross H',wx:.12,wy:.05,wz:.5,ox:0,oy:.82,oz:0,color:'#ff3333',roughness:.5,metalness:0},
+    {id:'l4',type:'box',label:'Cross V',wx:.5,wy:.05,wz:.12,ox:0,oy:.82,oz:0,color:'#ff3333',roughness:.5,metalness:0},
+   ]},
+  {id:'stadium',name:'Stadium',emoji:'🏟',sizeW:4,sizeD:3,height:3,color:'#cc8ef5',modelMode:'procedural',
+   procedureDef:[
+    {id:'l1',type:'cylinder',label:'Outer Ring',rx:.48,ry:.38,rz:.48,ox:0,oy:.19,oz:0,color:'#cc8ef5',roughness:.5,metalness:.1},
+    {id:'l2',type:'cylinder',label:'Inner Ring',rx:.32,ry:.33,rz:.32,ox:0,oy:.165,oz:0,color:'#2e1060',roughness:.6,metalness:0},
+    {id:'l3',type:'cylinder',label:'Field',rx:.22,ry:.01,rz:.22,ox:0,oy:.005,oz:0,color:'#3a8e3a',roughness:1,metalness:0},
+   ]},
+];
+
+// ==========================================================
+//   THREE.JS MAIN SCENE
+// ==========================================================
+function initThree(){
+  const canvas=document.getElementById('three-canvas');
+  const wrap=document.getElementById('canvasWrap');
+  renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.setClearColor(0x0a0c10);
+  scene=new THREE.Scene();
+  const aspect=wrap.clientWidth/wrap.clientHeight, fs=30;
+  camera=new THREE.OrthographicCamera(fs*aspect/-2,fs*aspect/2,fs/2,fs/-2,-200,200);
+  camera.position.set(20,20,20);
+  camera.lookAt(0,0,0);
+  scene.add(new THREE.AmbientLight(0xffffff,.55));
+  const dl=new THREE.DirectionalLight(0xffffff,.88); dl.position.set(15,25,12); dl.castShadow=true; dl.shadow.mapSize.set(2048,2048); scene.add(dl);
+  const dl2b=new THREE.DirectionalLight(0x8090ff,.2); dl2b.position.set(-10,8,-10); scene.add(dl2b);
+  raycaster=new THREE.Raycaster();
+  buildGrid(); setupEvents(); resize(); animate();
+}
+
+function buildGrid(){
+  if(gridHelper) scene.remove(gridHelper);
+  Object.values(gridTileMeshes).forEach(m=>scene.remove(m));
+  gridTileMeshes={};
+  const W=GRID_COLS*TILE_SIZE, D=GRID_ROWS*TILE_SIZE;
+  for(let c=0;c<GRID_COLS;c++) for(let r=0;r<GRID_ROWS;r++){
+    const geo=new THREE.PlaneGeometry(TILE_SIZE-.06,TILE_SIZE-.06);
+    const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:0x161a26}));
+    m.rotation.x=-Math.PI/2;
+    m.position.set(-W/2+c*TILE_SIZE+TILE_SIZE/2,0,-D/2+r*TILE_SIZE+TILE_SIZE/2);
+    m.receiveShadow=true; m.userData={type:'tile',col:c,row:r};
+    scene.add(m); gridTileMeshes[`${c},${r}`]=m;
+  }
+  gridHelper=new THREE.GridHelper(W,GRID_COLS,0x252a3d,0x1e2438);
+  gridHelper.position.y=.01; scene.add(gridHelper);
+}
+
+// ==========================================================
+//   PROCEDURAL MESH BUILDER
+//   All layer params are in "normalized tile space":
+//     wx/wy/wz = fraction of (sizeW*TILE, height, sizeD*TILE)
+//     ox/oy/oz = offset in same space
+// ==========================================================
+function buildProceduralGroup(bt, tileW, tileH, tileD){
+  const group=new THREE.Group();
+  if(!bt.procedureDef||!bt.procedureDef.length) return group;
+  for(const layer of bt.procedureDef){
+    const mat=new THREE.MeshStandardMaterial({
+      color:new THREE.Color(layer.color||bt.color),
+      roughness:layer.roughness??0.6,
+      metalness:layer.metalness??0.05,
+    });
+    let mesh;
+    const px=(layer.ox||0)*tileW, py=(layer.oy||.5)*tileH, pz=(layer.oz||0)*tileD;
+    if(layer.type==='box'){
+      mesh=new THREE.Mesh(new THREE.BoxGeometry((layer.wx||.8)*tileW,(layer.wy||.5)*tileH,(layer.wz||.8)*tileD),mat);
+      mesh.position.set(px,py,pz);
+    } else if(layer.type==='roof'){
+      mesh=makeRoofMesh((layer.wx||.9)*tileW,(layer.wy||.4)*tileH,(layer.wz||.9)*tileD,mat);
+      mesh.position.set(px,py,pz); // mesh is a Group pivot, safe to set position on it
+    } else if(layer.type==='cylinder'){
+      const r=Math.max((layer.rx||.1)*tileW,(layer.rz||.1)*tileD);
+      mesh=new THREE.Mesh(new THREE.CylinderGeometry(r*.9,r,(layer.ry||.5)*tileH,18),mat);
+      mesh.position.set(px,py,pz);
+    } else if(layer.type==='cone'){
+      const r=Math.max((layer.rx||.15)*tileW,(layer.rz||.15)*tileD);
+      mesh=new THREE.Mesh(new THREE.ConeGeometry(r,(layer.ry||.5)*tileH,16),mat);
+      mesh.position.set(px,py,pz);
+    } else if(layer.type==='sphere'){
+      const r=Math.max((layer.rx||.25)*tileW,(layer.ry||.3)*tileH,(layer.rz||.25)*tileD)*.85;
+      mesh=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),mat);
+      mesh.position.set(px,py,pz);
+    }
+    if(mesh){ mesh.castShadow=true; mesh.receiveShadow=true; mesh.userData.layerId=layer.id; group.add(mesh); }
+  }
+  // Subtle edge outline
+  const edgeGeo=new THREE.BoxGeometry(tileW*.88,tileH*.88,tileD*.88);
+  const line=new THREE.LineSegments(new THREE.EdgesGeometry(edgeGeo),new THREE.LineBasicMaterial({color:new THREE.Color(bt.color),transparent:true,opacity:.25}));
+  line.position.y=tileH*.44; group.add(line);
+  return group;
+}
+
+function makeRoofMesh(w,h,d,mat){
+  const hw=w/2,hd=d/2;
+  // Use a cloned Float32Array so the BufferAttribute is never shared/locked
+  const verts=new Float32Array([-hw,0,-hd, hw,0,-hd, hw,0,hd, -hw,0,hd, 0,h,-hd, 0,h,hd]);
+  const idx=new Uint16Array([0,4,1, 1,4,5, 1,5,2, 2,5,3, 3,5,4, 3,4,0, 0,1,2, 0,2,3]);
+  const geo=new THREE.BufferGeometry();
+  const posAttr=new THREE.BufferAttribute(verts,3);
+  posAttr.setUsage(THREE.StaticDrawUsage);
+  geo.setAttribute('position',posAttr);
+  geo.setIndex(new THREE.BufferAttribute(idx,1));
+  geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,mat);
+  // Wrap in a pivot so external code never touches this mesh's position directly
+  const pivot=new THREE.Group();
+  pivot.add(mesh);
+  pivot._isMeshProxy=true;
+  pivot.castShadow=true;
+  pivot.receiveShadow=true;
+  return pivot;
+}
+
+// ==========================================================
+//   CREATE / PLACE BUILDING
+// ==========================================================
+function createBuildingMesh(placed){
+  const bt=buildingTypes.find(b=>b.id===placed.typeId); if(!bt) return;
+  const W=GRID_COLS*TILE_SIZE,D=GRID_ROWS*TILE_SIZE;
+  const tW=placed.sizeW*TILE_SIZE,tD=placed.sizeD*TILE_SIZE,tH=placed.height;
+  let group;
+  if(bt.modelMode==='glb'&&bt.glbDataUrl){
+    group=new THREE.Group();
+    loadGlbIntoGroup(bt,group,tW,tH,tD);
+  } else {
+    group=buildProceduralGroup(bt,tW,tH,tD);
+  }
+  group.position.set(-W/2+placed.col*TILE_SIZE+tW/2,0,-D/2+placed.row*TILE_SIZE+tD/2);
+  group.userData={id:placed.id};
+  scene.add(group);
+  placedMeshes[placed.id]={group};
+  if(debugMode) createDebugLabel(placed);
+}
+
+function loadGlbIntoGroup(bt,group,tW,tH,tD){
+  // placeholder
+  const ph=new THREE.Mesh(new THREE.BoxGeometry(tW*.8,tH,tD*.8),new THREE.MeshStandardMaterial({color:new THREE.Color(bt.color),roughness:.5,transparent:true,opacity:.5}));
+  ph.position.y=tH/2; group.add(ph);
+  try{
+    const b64=bt.glbDataUrl.split(',')[1];
+    const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+    const blob=new Blob([bytes],{type:'model/gltf-binary'});
+    const url=URL.createObjectURL(blob);
+    if(!window._gltfLoader){ notify('GLTFLoader not available. Add three/examples/jsm/loaders/GLTFLoader to use GLB.',4000); return; }
+    window._gltfLoader.load(url,gltf=>{
+      group.remove(ph);
+      const model=gltf.scene;
+      const box=new THREE.Box3().setFromObject(model);
+      const sz=box.getSize(new THREE.Vector3());
+      model.scale.setScalar((Math.min(tW,tD)*.85/Math.max(sz.x,sz.z))*(bt.glbScale||1));
+      model.position.y=bt.glbOffsetY||0;
+      model.rotation.y=(bt.glbRotY||0)*Math.PI/180;
+      model.traverse(c=>{if(c.isMesh){c.castShadow=true;c.receiveShadow=true;}});
+      group.add(model);
+      URL.revokeObjectURL(url);
+    });
+  }catch(e){console.warn('GLB error',e);}
+}
+
+function canFitBuilding(col,row,sW,sD,exId){
+  if(col<0||row<0||col+sW>GRID_COLS||row+sD>GRID_ROWS) return false;
+  for(let c=col;c<col+sW;c++) for(let r=row;r<row+sD;r++){
+    const k=`${c},${r}`; if(mapState.grid[k]&&mapState.grid[k]!==exId) return false;
+  }
+  return true;
+}
+
+function placeBuilding(col,row){
+  const bt=buildingTypes.find(b=>b.id===selectedBuildingType);
+  if(!bt||!canFitBuilding(col,row,bt.sizeW,bt.sizeD,null)) return;
+  const id=`bld_${idCounter++}`;
+  for(let c=col;c<col+bt.sizeW;c++) for(let r=row;r<row+bt.sizeD;r++){
+    mapState.grid[`${c},${r}`]=id;
+    const t=gridTileMeshes[`${c},${r}`]; if(t) t.material.color.set(0x1a2030);
+  }
+  const placed={id,typeId:bt.id,col,row,sizeW:bt.sizeW,sizeD:bt.sizeD,height:bt.height,name:bt.name,emoji:bt.emoji,color:bt.color};
+  mapState.placed[id]=placed;
+  createBuildingMesh(placed);
+  updateUI();
+}
+
+// ── Preview Ghost ─────────────────────────────
+function updatePreview(col,row){
+  clearPreview();
+  if(currentMode!=='place'||!selectedBuildingType) return;
+  const bt=buildingTypes.find(b=>b.id===selectedBuildingType); if(!bt) return;
+  previewGroup=new THREE.Group();
+  const ok=canFitBuilding(col,row,bt.sizeW,bt.sizeD,null);
+  const col3=ok?0x4fffb0:0xff4444;
+  const tW=bt.sizeW*TILE_SIZE,tD=bt.sizeD*TILE_SIZE;
+  // Ghost model
+  const ghost=buildProceduralGroup(bt,tW,bt.height,tD);
+  ghost.traverse(c=>{if(c.isMesh&&c.material){c.material=c.material.clone();c.material.transparent=true;c.material.opacity=.35;}});
+  previewGroup.add(ghost);
+  // Footprint
+  const fp=new THREE.Mesh(new THREE.BoxGeometry(tW-.06,.03,tD-.06),new THREE.MeshBasicMaterial({color:col3,transparent:true,opacity:.18}));
+  previewGroup.add(fp);
+  const out=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(tW-.04,.02,tD-.04)),new THREE.LineBasicMaterial({color:col3,transparent:true,opacity:.7}));
+  previewGroup.add(out);
+  const W=GRID_COLS*TILE_SIZE,D=GRID_ROWS*TILE_SIZE;
+  previewGroup.position.set(-W/2+col*TILE_SIZE+tW/2,.02,-D/2+row*TILE_SIZE+tD/2);
+  scene.add(previewGroup);
+}
+function clearPreview(){ if(previewGroup){scene.remove(previewGroup);previewGroup=null;} }
+
+// ── Erase / Delete ────────────────────────────
+function eraseAt(col,row){ const id=mapState.grid[`${col},${row}`]; if(id) deleteBuilding(id); }
+function deleteBuilding(id){
+  const p=mapState.placed[id]; if(!p) return;
+  for(let c=p.col;c<p.col+p.sizeW;c++) for(let r=p.row;r<p.row+p.sizeD;r++){
+    delete mapState.grid[`${c},${r}`];
+    const t=gridTileMeshes[`${c},${r}`]; if(t) t.material.color.set(0x161a26);
+  }
+  if(placedMeshes[id]){scene.remove(placedMeshes[id].group);delete placedMeshes[id];}
+  const el=document.getElementById(`debug_${id}`); if(el) el.remove();
+  delete mapState.placed[id];
+  if(selectedPlacedId===id){selectedPlacedId=null;document.getElementById('selectedInfo').style.display='none';}
+  updateUI();
+}
+function deleteSelected(){ if(selectedPlacedId) deleteBuilding(selectedPlacedId); }
+function clearAll(){
+  if(!Object.keys(mapState.placed).length) return;
+  if(!confirm('Clear all buildings?')) return;
+  Object.keys(mapState.placed).forEach(id=>deleteBuilding(id)); updateUI();
+}
+
+// ── Selection ─────────────────────────────────
+function selectBuilding(id){
+  if(selectedPlacedId&&placedMeshes[selectedPlacedId]) setHighlight(selectedPlacedId,false);
+  selectedPlacedId=id;
+  if(id){
+    setHighlight(id,true);
+    const p=mapState.placed[id];
+    const bt=buildingTypes.find(b=>b.id===p.typeId);
+    document.getElementById('selectedInfo').style.display='block';
+    document.getElementById('selectedDetail').innerHTML=
+      `<b style="color:var(--text)">${p.emoji} ${p.name}</b><br>`+
+      `ID: <span style="color:var(--accent)">${p.id}</span><br>`+
+      `Position: col <b>${p.col}</b>, row <b>${p.row}</b><br>`+
+      `Footprint: ${p.sizeW}×${p.sizeD} tiles<br>`+
+      `Height: ${p.height} units<br>`+
+      `Model: <span style="color:${bt?.modelMode==='glb'?'var(--accent)':'var(--accent4)'}">${bt?.modelMode==='glb'?'GLB File':'Procedural ('+bt?.procedureDef?.length+' layers)'}</span>`;
+  } else { document.getElementById('selectedInfo').style.display='none'; }
+  updateUI();
+}
+function setHighlight(id,on){
+  if(!placedMeshes[id]) return;
+  placedMeshes[id].group.traverse(c=>{if(c.isMesh&&c.material&&c.material.emissive) c.material.emissive.set(on?0x1a2a18:0x000000);});
+}
+function editSelectedType(){ if(selectedPlacedId) openBuildingEditor(mapState.placed[selectedPlacedId].typeId); }
+
+// ── Debug labels ──────────────────────────────
+function createDebugLabel(placed){
+  const el=document.createElement('div'); el.className='debug-badge'; el.id=`debug_${placed.id}`;
+  const bt=buildingTypes.find(b=>b.id===placed.typeId);
+  const tag=bt?.modelMode==='glb'?'[GLB]':'[PROC]';
+  el.innerHTML=`${placed.emoji} ${tag} [${placed.col},${placed.row}]<br>${placed.name} ${placed.sizeW}×${placed.sizeD} h:${placed.height}`;
+  document.getElementById('canvasWrap').appendChild(el);
+  updateDebugLabelPos(placed.id);
+}
+function updateDebugLabelPos(id){
+  const p=mapState.placed[id]; if(!p) return;
+  const el=document.getElementById(`debug_${id}`); if(!el) return;
+  const W=GRID_COLS*TILE_SIZE,D=GRID_ROWS*TILE_SIZE;
+  const wp=new THREE.Vector3(-W/2+p.col*TILE_SIZE+(p.sizeW*TILE_SIZE)/2,p.height+.4,-D/2+p.row*TILE_SIZE+(p.sizeD*TILE_SIZE)/2);
+  const rect=document.getElementById('three-canvas').getBoundingClientRect();
+  wp.project(camera);
+  el.style.left=((wp.x*.5+.5)*rect.width)+'px';
+  el.style.top=((-wp.y*.5+.5)*rect.height)+'px';
+  el.style.display=debugMode?'block':'none';
+}
+function updateAllDebugLabels(){ Object.keys(mapState.placed).forEach(id=>updateDebugLabelPos(id)); }
+
+// ── Camera / Events ───────────────────────────
+let mouse=new THREE.Vector2(),isPanning=false,panStart={x:0,y:0};
+function getGround(e){
+  const canvas=document.getElementById('three-canvas'),rect=canvas.getBoundingClientRect();
+  mouse.x=((e.clientX-rect.left)/rect.width)*2-1;
+  mouse.y=-((e.clientY-rect.top)/rect.height)*2+1;
+  raycaster.setFromCamera(mouse,camera);
+  const tgt=new THREE.Vector3();
+  raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),tgt);
+  return tgt;
+}
+function worldToCell(wx,wz){ const W=GRID_COLS*TILE_SIZE,D=GRID_ROWS*TILE_SIZE; return{col:Math.floor((wx+W/2)/TILE_SIZE),row:Math.floor((wz+D/2)/TILE_SIZE)}; }
+function setupEvents(){
+  const canvas=document.getElementById('three-canvas');
+  canvas.addEventListener('mousemove',e=>{
+    if(isPanning){camera.position.x-=(e.clientX-panStart.x)*.044;camera.position.z-=(e.clientY-panStart.y)*.044;panStart={x:e.clientX,y:e.clientY};return;}
+    const wp=getGround(e); if(!wp) return;
+    const{col,row}=worldToCell(wp.x,wp.z);
+    document.getElementById('cCol').textContent=(col>=0&&col<GRID_COLS)?col:'-';
+    document.getElementById('cRow').textContent=(row>=0&&row<GRID_ROWS)?row:'-';
+    if(col!==lastHoverCell.col||row!==lastHoverCell.row){lastHoverCell={col,row};if(currentMode==='place') updatePreview(col,row);}
+  });
+  canvas.addEventListener('mousedown',e=>{
+    if(e.button===1||e.button===2){isPanning=true;panStart={x:e.clientX,y:e.clientY};e.preventDefault();return;}
+    const wp=getGround(e); if(!wp) return;
+    const{col,row}=worldToCell(wp.x,wp.z);
+    if(col<0||col>=GRID_COLS||row<0||row>=GRID_ROWS) return;
+    if(currentMode==='place') placeBuilding(col,row);
+    else if(currentMode==='erase') eraseAt(col,row);
+    else if(currentMode==='select'){const id=mapState.grid[`${col},${row}`];selectBuilding(id||null);}
+  });
+  canvas.addEventListener('mouseup',()=>isPanning=false);
+  canvas.addEventListener('contextmenu',e=>e.preventDefault());
+  canvas.addEventListener('wheel',e=>{const f=e.deltaY>0?1.12:.88;camera.left*=f;camera.right*=f;camera.top*=f;camera.bottom*=f;camera.updateProjectionMatrix();e.preventDefault();},{passive:false});
+  window.addEventListener('resize',resize);
+  window.addEventListener('keydown',e=>{
+    if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA') return;
+    if(e.key==='p'||e.key==='P') setMode('place');
+    if(e.key==='e'||e.key==='E') setMode('erase');
+    if(e.key==='s'||e.key==='S') setMode('select');
+    if(e.key==='d'||e.key==='D') toggleDebug();
+    if(e.key==='Delete') deleteSelected();
+  });
+}
+function resize(){
+  const wrap=document.getElementById('canvasWrap'),w=wrap.clientWidth,h=wrap.clientHeight;
+  renderer.setSize(w,h);
+  const aspect=w/h,fs=camera.top-camera.bottom;
+  camera.left=fs*aspect/-2;camera.right=fs*aspect/2;camera.updateProjectionMatrix();
+}
+function animate(){requestAnimationFrame(animate);renderer.render(scene,camera);updateAllDebugLabels();}
+
+// ── UI ────────────────────────────────────────
+function setMode(mode){
+  currentMode=mode;clearPreview();
+  if(mode!=='select') selectBuilding(null);
+  ['place','erase','select'].forEach(m=>document.getElementById('btn'+m[0].toUpperCase()+m.slice(1)).classList.toggle('active',m===mode));
+  const ind=document.getElementById('modeIndicator');ind.className=`mode-indicator ${mode}`;ind.textContent=`MODE: ${mode.toUpperCase()}`;
+}
+function toggleDebug(){
+  debugMode=!debugMode;
+  document.getElementById('btnToggleDebug').textContent=`DEBUG: ${debugMode?'ON':'OFF'}`;
+  Object.keys(mapState.placed).forEach(id=>{const el=document.getElementById(`debug_${id}`);if(el) el.style.display=debugMode?'block':'none';});
+}
+function applyGridConfig(){
+  const cols=parseInt(document.getElementById('cfgCols').value),rows=parseInt(document.getElementById('cfgRows').value),tile=parseFloat(document.getElementById('cfgTileSize').value);
+  if(Object.keys(mapState.placed).length&&!confirm('Changing grid clears buildings. Continue?')) return;
+  Object.keys(mapState.placed).forEach(id=>deleteBuilding(id));
+  GRID_COLS=cols;GRID_ROWS=rows;TILE_SIZE=tile;buildGrid();resize();updateUI();
+}
+function updateUI(){renderBuildingPalette();renderPlacedList();updateStats();}
+function renderBuildingPalette(){
+  document.getElementById('buildingList').innerHTML=buildingTypes.map(bt=>`
+    <div class="building-item ${selectedBuildingType===bt.id?'selected':''}" onclick="selectBuildingType('${bt.id}')">
+      <div class="building-preview">${bt.emoji}</div>
+      <div class="building-info">
+        <div class="building-name">${bt.name}</div>
+        <div class="building-size">${bt.sizeW}×${bt.sizeD} · h${bt.height}</div>
+        <div class="building-model-tag ${bt.modelMode==='glb'?'tag-glb':'tag-procedural'}">${bt.modelMode==='glb'?'GLB':'PROC '+(bt.procedureDef?.length||0)+'L'}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0">
+        <div class="building-color" style="background:${bt.color}"></div>
+        <div style="font-size:10px;color:var(--text-dim);cursor:pointer" title="Edit model" onclick="event.stopPropagation();openBuildingEditor('${bt.id}')">✎</div>
+      </div>
+    </div>`).join('');
+}
+function selectBuildingType(id){selectedBuildingType=id;if(currentMode!=='place') setMode('place');renderBuildingPalette();}
+function renderPlacedList(){
+  const items=Object.values(mapState.placed);
+  if(!items.length){document.getElementById('placedList').innerHTML='<div class="empty-list">No buildings placed</div>';return;}
+  document.getElementById('placedList').innerHTML=items.map(p=>`
+    <div class="placed-item ${selectedPlacedId===p.id?'selected':''}" onclick="selectBuilding('${p.id}');setMode('select')">
+      <span>${p.emoji}</span><span style="flex:1">${p.name}</span>
+      <span style="color:var(--text-dim)">[${p.col},${p.row}]</span>
+      <span class="placed-item-del" onclick="event.stopPropagation();deleteBuilding('${p.id}')">✕</span>
+    </div>`).join('');
+}
+function updateStats(){
+  document.getElementById('statCount').textContent=Object.keys(mapState.placed).length;
+  document.getElementById('statOcc').textContent=Math.round(Object.keys(mapState.grid).length/(GRID_COLS*GRID_ROWS)*100)+'%';
+}
+function notify(msg,dur=2200){
+  const n=document.getElementById('notif');n.textContent=msg;n.classList.add('show');
+  setTimeout(()=>n.classList.remove('show'),dur);
+}
+
+// ==========================================================
+//   BUILDING EDITOR MODAL
+// ==========================================================
+let editingBtId=null,procLayers=[],selectedLayerId=null,currentModelMode='procedural',glbDataUrl=null;
+let prevScene,prevCamera,prevRenderer,prevAnimId,prevGroup=null;
+let prevIsDragging=false,prevLastMouse={x:0,y:0},prevTheta=40,prevPhi=50;
+
+function openBuildingEditor(btId){
+  editingBtId=btId;
+  if(btId){
+    const bt=buildingTypes.find(b=>b.id===btId);
+    document.getElementById('beModalTitle').textContent='EDIT: '+bt.name;
+    document.getElementById('beName').value=bt.name;
+    document.getElementById('beEmoji').value=bt.emoji;
+    document.getElementById('beSizeW').value=bt.sizeW;
+    document.getElementById('beSizeD').value=bt.sizeD;
+    document.getElementById('beHeight').value=bt.height;
+    document.getElementById('beColor').value=bt.color;
+    document.getElementById('beColorHex').value=bt.color;
+    procLayers=JSON.parse(JSON.stringify(bt.procedureDef||[]));
+    currentModelMode=bt.modelMode||'procedural';
+    glbDataUrl=bt.glbDataUrl||null;
+    if(bt.glbDataUrl) document.getElementById('glbFileName').textContent=bt.glbFileName||'model.glb';
+    document.getElementById('glbScale').value=bt.glbScale||1;
+    document.getElementById('glbOffsetY').value=bt.glbOffsetY||0;
+    document.getElementById('glbRotY').value=bt.glbRotY||0;
+  } else {
+    document.getElementById('beModalTitle').textContent='NEW BUILDING TYPE';
+    document.getElementById('beName').value='New Building';
+    document.getElementById('beEmoji').value='🏗';
+    document.getElementById('beSizeW').value=2;document.getElementById('beSizeD').value=2;document.getElementById('beHeight').value=3;
+    document.getElementById('beColor').value='#6b9fff';document.getElementById('beColorHex').value='#6b9fff';
+    procLayers=[{id:'l_'+Date.now(),type:'box',label:'Main Body',wx:.8,wy:1,wz:.8,ox:0,oy:.5,oz:0,color:'#6b9fff',roughness:.6,metalness:.05}];
+    currentModelMode='procedural'; glbDataUrl=null;
+    document.getElementById('glbFileName').textContent='';
+    document.getElementById('glbControls').style.display='none';
+    document.getElementById('glbScale').value=1;document.getElementById('glbOffsetY').value=0;document.getElementById('glbRotY').value=0;
+  }
+  selectedLayerId=null;
+  document.getElementById('buildingEditorModal').classList.add('open');
+  setModelMode(currentModelMode);
+  renderLayerList();
+  initProcPreview();
+  refreshProcPreview();
+}
+function closeBuildingEditor(){ document.getElementById('buildingEditorModal').classList.remove('open'); destroyProcPreview(); }
+
+function setModelMode(mode){
+  currentModelMode=mode;
+  document.getElementById('mmProcedural').classList.toggle('active',mode==='procedural');
+  document.getElementById('mmGlb').classList.toggle('active',mode==='glb');
+  document.getElementById('procSection').style.display=mode==='procedural'?'block':'none';
+  document.getElementById('glbSection').style.display=mode==='glb'?'block':'none';
+  document.getElementById('layerParamPanel').style.display=mode==='procedural'?'flex':'none';
+  document.getElementById('layerParamPanel').style.flexDirection='column';
+  refreshProcPreview();
+}
+
+// ── Layer management ──────────────────────────
+function renderLayerList(){
+  const c=document.getElementById('layerList');
+  if(!procLayers.length){c.innerHTML='<div class="empty-list">No layers — add shapes below</div>';return;}
+  c.innerHTML=procLayers.map((l,i)=>`
+    <div class="layer-item ${l.id===selectedLayerId?'selected-layer':''}" onclick="selectLayer('${l.id}')">
+      <span class="layer-type-badge shape-${l.type==='cylinder'?'cyl':l.type}">${l.type.toUpperCase().slice(0,3)}</span>
+      <span class="layer-name">${l.label||l.type}</span>
+      ${i>0?`<span style="font-size:9px;cursor:pointer;color:var(--text-dim)" onclick="event.stopPropagation();moveLayer('${l.id}',-1)">↑</span>`:'<span style="width:12px"></span>'}
+      ${i<procLayers.length-1?`<span style="font-size:9px;cursor:pointer;color:var(--text-dim)" onclick="event.stopPropagation();moveLayer('${l.id}',1)">↓</span>`:'<span style="width:12px"></span>'}
+      <span class="layer-del" onclick="event.stopPropagation();deleteLayer('${l.id}')">✕</span>
+    </div>`).join('');
+}
+function selectLayer(id){ selectedLayerId=id; renderLayerList(); renderLayerParams(); }
+function addLayer(type){
+  const defs={
+    box:{wx:.8,wy:.5,wz:.8,ox:0,oy:.5,oz:0},
+    cylinder:{rx:.12,ry:.5,rz:.12,ox:0,oy:.5,oz:0},
+    cone:{rx:.18,ry:.5,rz:.18,ox:0,oy:.5,oz:0},
+    sphere:{rx:.25,ry:.3,rz:.25,ox:0,oy:.5,oz:0},
+    roof:{wx:.9,wy:.35,wz:.9,ox:0,oy:.88,oz:0},
+  };
+  const l={id:'l_'+Date.now(),type,label:type[0].toUpperCase()+type.slice(1),color:document.getElementById('beColor').value,roughness:.6,metalness:.05,...defs[type]};
+  procLayers.push(l); selectedLayerId=l.id; renderLayerList(); renderLayerParams(); refreshProcPreview();
+}
+function deleteLayer(id){ procLayers=procLayers.filter(l=>l.id!==id); if(selectedLayerId===id){selectedLayerId=null;document.getElementById('layerParams').innerHTML='<div class="empty-list">Select a layer</div>';} renderLayerList(); refreshProcPreview(); }
+function moveLayer(id,dir){ const i=procLayers.findIndex(l=>l.id===id),ni=i+dir; if(ni<0||ni>=procLayers.length) return; [procLayers[i],procLayers[ni]]=[procLayers[ni],procLayers[i]]; renderLayerList(); refreshProcPreview(); }
+function updateLayerField(id,field,value){ const l=procLayers.find(l=>l.id===id); if(!l) return; l[field]=isNaN(parseFloat(value))?value:parseFloat(value); refreshProcPreview(); }
+
+function renderLayerParams(){
+  const panel=document.getElementById('layerParams');
+  const layer=procLayers.find(l=>l.id===selectedLayerId);
+  if(!layer){panel.innerHTML='<div class="empty-list">Select a layer to edit</div>';return;}
+
+  let sizeHtml='';
+  if(layer.type==='box'||layer.type==='roof'){
+    sizeHtml=`<div class="proc-section-title">SIZE (0→1 = fraction of tile)</div>
+    <div class="param-grid">
+      <div class="param-item"><div class="param-label">Width X</div><input class="param-input" type="number" step="0.05" value="${layer.wx||.8}" oninput="updateLayerField('${layer.id}','wx',this.value)"></div>
+      <div class="param-item"><div class="param-label">Height Y</div><input class="param-input" type="number" step="0.05" value="${layer.wy||.5}" oninput="updateLayerField('${layer.id}','wy',this.value)"></div>
+      <div class="param-item"><div class="param-label">Depth Z</div><input class="param-input" type="number" step="0.05" value="${layer.wz||.8}" oninput="updateLayerField('${layer.id}','wz',this.value)"></div>
+    </div>`;
+  } else if(layer.type==='cylinder'||layer.type==='cone'){
+    sizeHtml=`<div class="proc-section-title">SIZE (0→1 = fraction of tile)</div>
+    <div class="param-grid">
+      <div class="param-item"><div class="param-label">Radius X</div><input class="param-input" type="number" step="0.02" value="${layer.rx||.12}" oninput="updateLayerField('${layer.id}','rx',this.value)"></div>
+      <div class="param-item"><div class="param-label">Height Y</div><input class="param-input" type="number" step="0.05" value="${layer.ry||.5}" oninput="updateLayerField('${layer.id}','ry',this.value)"></div>
+      <div class="param-item"><div class="param-label">Radius Z</div><input class="param-input" type="number" step="0.02" value="${layer.rz||.12}" oninput="updateLayerField('${layer.id}','rz',this.value)"></div>
+    </div>`;
+  } else if(layer.type==='sphere'){
+    sizeHtml=`<div class="proc-section-title">RADIUS (0→1 = fraction of tile)</div>
+    <div class="param-grid">
+      <div class="param-item"><div class="param-label">Scale X</div><input class="param-input" type="number" step="0.02" value="${layer.rx||.25}" oninput="updateLayerField('${layer.id}','rx',this.value)"></div>
+      <div class="param-item"><div class="param-label">Scale Y</div><input class="param-input" type="number" step="0.02" value="${layer.ry||.3}" oninput="updateLayerField('${layer.id}','ry',this.value)"></div>
+      <div class="param-item"><div class="param-label">Scale Z</div><input class="param-input" type="number" step="0.02" value="${layer.rz||.25}" oninput="updateLayerField('${layer.id}','rz',this.value)"></div>
+    </div>`;
+  }
+
+  panel.innerHTML=`
+    <div class="proc-section-title">IDENTITY</div>
+    <div class="param-item" style="margin-bottom:7px"><div class="param-label">Label</div><input class="param-input" value="${layer.label||''}" oninput="updateLayerField('${layer.id}','label',this.value)" style="width:100%"></div>
+    ${sizeHtml}
+    <div class="proc-section-title">OFFSET (0→1 = fraction of tile)</div>
+    <div class="param-grid">
+      <div class="param-item"><div class="param-label">Offset X</div><input class="param-input" type="number" step="0.05" value="${layer.ox||0}" oninput="updateLayerField('${layer.id}','ox',this.value)"></div>
+      <div class="param-item"><div class="param-label">Offset Y</div><input class="param-input" type="number" step="0.05" value="${layer.oy||.5}" oninput="updateLayerField('${layer.id}','oy',this.value)"></div>
+      <div class="param-item"><div class="param-label">Offset Z</div><input class="param-input" type="number" step="0.05" value="${layer.oz||0}" oninput="updateLayerField('${layer.id}','oz',this.value)"></div>
+    </div>
+    <div class="proc-section-title">MATERIAL</div>
+    <div class="param-item" style="margin-bottom:7px">
+      <div class="param-label">Color</div>
+      <input type="color" style="width:100%;height:26px;border:1px solid var(--border);background:none;cursor:pointer" value="${layer.color||'#6b9fff'}" oninput="updateLayerField('${layer.id}','color',this.value)">
+    </div>
+    <div class="param-item" style="margin-bottom:5px">
+      <div class="param-label">Roughness <span id="roughVal" style="color:var(--accent)">${Math.round((layer.roughness||.6)*100)}%</span></div>
+      <input type="range" min="0" max="1" step="0.05" value="${layer.roughness||.6}" oninput="updateLayerField('${layer.id}','roughness',this.value);document.getElementById('roughVal').textContent=Math.round(this.value*100)+'%'">
+    </div>
+    <div class="param-item">
+      <div class="param-label">Metalness <span id="metalVal" style="color:var(--accent)">${Math.round((layer.metalness||0)*100)}%</span></div>
+      <input type="range" min="0" max="1" step="0.05" value="${layer.metalness||0}" oninput="updateLayerField('${layer.id}','metalness',this.value);document.getElementById('metalVal').textContent=Math.round(this.value*100)+'%'">
+    </div>`;
+}
+
+// ── Preview mini-scene ────────────────────────
+function initProcPreview(){
+  const canvas=document.getElementById('procPreviewCanvas');
+  destroyProcPreview();
+  prevRenderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+  prevRenderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  prevRenderer.setClearColor(0x070911);
+  prevRenderer.shadowMap.enabled=true;
+  prevScene=new THREE.Scene();
+  prevCamera=new THREE.OrthographicCamera(-4,4,4,-4,-50,50);
+  prevCamera.position.set(8,8,8); prevCamera.lookAt(0,0,0);
+  prevScene.add(new THREE.AmbientLight(0xffffff,.5));
+  const dl=new THREE.DirectionalLight(0xffffff,.9); dl.position.set(5,10,5); dl.castShadow=true; prevScene.add(dl);
+  const dl2=new THREE.DirectionalLight(0x8090ff,.3); dl2.position.set(-4,4,-4); prevScene.add(dl2);
+  // Ground
+  const gp=new THREE.Mesh(new THREE.PlaneGeometry(12,12),new THREE.MeshLambertMaterial({color:0x161a26}));
+  gp.rotation.x=-Math.PI/2; gp.position.y=-.01; gp.receiveShadow=true; prevScene.add(gp);
+  prevScene.add(new THREE.GridHelper(10,10,0x252a3d,0x1e2438));
+
+  canvas.onmousedown=e=>{prevIsDragging=true;prevLastMouse={x:e.clientX,y:e.clientY};};
+  canvas.onmouseup=()=>prevIsDragging=false;
+  canvas.onmousemove=e=>{
+    if(!prevIsDragging) return;
+    prevTheta+=(e.clientX-prevLastMouse.x)*.5;
+    prevPhi=Math.max(8,Math.min(88,prevPhi-(e.clientY-prevLastMouse.y)*.5));
+    prevLastMouse={x:e.clientX,y:e.clientY}; updatePreviewCam();
+  };
+  canvas.onwheel=e=>{const f=e.deltaY>0?1.1:.9;prevCamera.left*=f;prevCamera.right*=f;prevCamera.top*=f;prevCamera.bottom*=f;prevCamera.updateProjectionMatrix();e.preventDefault();};
+  updatePreviewCam();
+  function loop(){prevAnimId=requestAnimationFrame(loop);prevRenderer.render(prevScene,prevCamera);}
+  loop();
+}
+function updatePreviewCam(){
+  const r=12,phi=prevPhi*Math.PI/180,theta=prevTheta*Math.PI/180;
+  prevCamera.position.set(r*Math.sin(theta)*Math.cos(phi),r*Math.sin(phi),r*Math.cos(theta)*Math.cos(phi));
+  prevCamera.lookAt(0,0,0);
+}
+function procPreviewReset(){prevTheta=40;prevPhi=50;updatePreviewCam();}
+function destroyProcPreview(){if(prevAnimId) cancelAnimationFrame(prevAnimId);if(prevRenderer){prevRenderer.dispose();prevRenderer=null;}prevScene=null;prevCamera=null;prevGroup=null;}
+
+function refreshProcPreview(){
+  if(!prevScene) return;
+  if(prevGroup){
+    // Remove via pivot wrapper if it exists, otherwise remove group directly
+    if(prevGroup._pivot) prevScene.remove(prevGroup._pivot);
+    else prevScene.remove(prevGroup);
+    prevGroup=null;
+  }
+  const sW=parseFloat(document.getElementById('beSizeW').value)||2;
+  const sD=parseFloat(document.getElementById('beSizeD').value)||2;
+  const h=parseFloat(document.getElementById('beHeight').value)||3;
+  const c=document.getElementById('beColor').value||'#6b9fff';
+  const tW=sW*1.8,tD=sD*1.8;
+
+  if(currentModelMode==='procedural'){
+    prevGroup=buildProceduralGroup({id:'__prev',procedureDef:procLayers,color:c},tW,h,tD);
+  } else {
+    const ph=new THREE.Mesh(new THREE.BoxGeometry(tW*.8,h,tD*.8),new THREE.MeshStandardMaterial({color:new THREE.Color(c),roughness:.5,wireframe:false}));
+    ph.position.y=h/2; prevGroup=new THREE.Group(); prevGroup.add(ph);
+    const wf=new THREE.Mesh(new THREE.BoxGeometry(tW*.8,h,tD*.8),new THREE.MeshBasicMaterial({color:new THREE.Color(c),wireframe:true,transparent:true,opacity:.4}));
+    wf.position.y=h/2; prevGroup.add(wf);
+  }
+  // Wrap in a pivot to safely offset without touching internal BufferAttribute named 'position'
+  const pivot=new THREE.Group();
+  pivot.add(prevGroup);
+  const box=new THREE.Box3().setFromObject(prevGroup);
+  const ctr=box.getCenter(new THREE.Vector3());
+  pivot.position.set(-ctr.x, -box.min.y, -ctr.z);
+  prevScene.add(pivot);
+  prevGroup._pivot=pivot;
+
+  const maxDim=Math.max(tW,tD,h)*.72;
+  prevCamera.left=-maxDim;prevCamera.right=maxDim;prevCamera.top=maxDim;prevCamera.bottom=-maxDim;
+  prevCamera.updateProjectionMatrix();
+}
+
+// ── GLB upload ────────────────────────────────
+document.addEventListener('DOMContentLoaded',()=>{
+  const fi=document.getElementById('glbFileInput');
+  if(fi) fi.addEventListener('change',function(){handleGlbFile(this.files[0]);});
+  const zone=document.getElementById('glbDropZone');
+  if(!zone) return;
+  zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('drag');});
+  zone.addEventListener('dragleave',()=>zone.classList.remove('drag'));
+  zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('drag');const f=e.dataTransfer.files[0];if(f) handleGlbFile(f);});
+});
+function handleGlbFile(file){
+  if(!file) return;
+  if(file.size>5*1024*1024){alert('File too large (max 5MB)');return;}
+  const reader=new FileReader();
+  reader.onload=e=>{
+    glbDataUrl=e.target.result;
+    document.getElementById('glbFileName').textContent=file.name;
+    document.getElementById('glbControls').style.display='flex';
+    document.getElementById('glbControls').style.flexDirection='column';
+    notify('GLB loaded: '+file.name);
+    refreshProcPreview();
+  };
+  reader.readAsDataURL(file);
+}
+
+// ── Save building type ────────────────────────
+function saveBuildingType(){
+  const name=document.getElementById('beName').value.trim(); if(!name){alert('Name required');return;}
+  const bt={
+    id:editingBtId||(name.toLowerCase().replace(/\s+/g,'_')+'_'+Date.now()),
+    name,emoji:document.getElementById('beEmoji').value,
+    sizeW:parseInt(document.getElementById('beSizeW').value),
+    sizeD:parseInt(document.getElementById('beSizeD').value),
+    height:parseFloat(document.getElementById('beHeight').value),
+    color:document.getElementById('beColor').value,
+    modelMode:currentModelMode,
+    procedureDef:JSON.parse(JSON.stringify(procLayers)),
+    glbDataUrl:currentModelMode==='glb'?glbDataUrl:null,
+    glbFileName:currentModelMode==='glb'?document.getElementById('glbFileName').textContent:null,
+    glbScale:parseFloat(document.getElementById('glbScale').value)||1,
+    glbOffsetY:parseFloat(document.getElementById('glbOffsetY').value)||0,
+    glbRotY:parseFloat(document.getElementById('glbRotY').value)||0,
+  };
+  if(editingBtId){
+    const idx=buildingTypes.findIndex(b=>b.id===editingBtId);
+    if(idx>=0) buildingTypes[idx]=bt;
+    // Refresh placed meshes
+    Object.values(mapState.placed).filter(p=>p.typeId===editingBtId).forEach(p=>{
+      if(placedMeshes[p.id]){scene.remove(placedMeshes[p.id].group);delete placedMeshes[p.id];}
+      const el=document.getElementById(`debug_${p.id}`);if(el) el.remove();
+      createBuildingMesh(p);
+    });
+    notify('Updated: '+name);
+  } else { buildingTypes.push(bt); notify('Added: '+name); }
+  closeBuildingEditor(); updateUI();
+}
+
+// ==========================================================
+//   EXPORT / IMPORT
+// ==========================================================
+function buildMapJSON(){
+  return {
+    version:'2.0.0',
+    meta:{created:new Date().toISOString(),tool:'ISO Map Builder v2'},
+    config:{cols:GRID_COLS,rows:GRID_ROWS,tileSize:TILE_SIZE},
+    buildingTypes:buildingTypes.map(bt=>({...bt,glbDataUrl:bt.glbDataUrl?'[base64_embedded_see_full_export]':null})),
+    buildings:Object.values(mapState.placed),
+  };
+}
+function buildFullMapJSON(){
+  return {
+    version:'2.0.0',
+    meta:{created:new Date().toISOString(),tool:'ISO Map Builder v2'},
+    config:{cols:GRID_COLS,rows:GRID_ROWS,tileSize:TILE_SIZE},
+    buildingTypes,
+    buildings:Object.values(mapState.placed),
+  };
+}
+function buildRendererJS(){
+  return `/**
+ * ISOMapRenderer v2 — generated by ISO Map Builder v2
+ * ${new Date().toISOString()}
+ *
+ * Usage:
+ *   import { ISOMapRenderer } from './iso-map-renderer.js';
+ *   const r = new ISOMapRenderer(threeScene);
+ *   r.render();
+ *
+ * Requirements: Three.js r128+
+ * For GLB types: GLTFLoader must be available as window.GLTFLoader
+ */
+
+const MAP_DATA = ${JSON.stringify(buildFullMapJSON(),null,2)};
+
+class ISOMapRenderer {
+  constructor(scene, mapData = MAP_DATA) {
+    this.scene = scene;
+    this.data = mapData;
+    this.meshes = {};
+  }
+
+  render() { this._buildGrid(); this._placeBuildings(); }
+
+  _buildGrid() {
+    const {cols, rows, tileSize: ts} = this.data.config;
+    const W = cols*ts, D = rows*ts;
+    for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(ts-.06,ts-.06),
+        new THREE.MeshLambertMaterial({color:0x161a26})
+      );
+      m.rotation.x = -Math.PI/2;
+      m.position.set(-W/2+c*ts+ts/2, 0, -D/2+r*ts+ts/2);
+      m.receiveShadow = true;
+      this.scene.add(m);
+    }
+    this.scene.add(new THREE.GridHelper(W, cols, 0x252a3d, 0x1e2438));
+  }
+
+  _placeBuildings() {
+    const {cols, rows, tileSize: ts} = this.data.config;
+    const W = cols*ts, D = rows*ts;
+    for (const b of this.data.buildings) {
+      const bt = this.data.buildingTypes.find(t => t.id === b.typeId);
+      if (!bt) continue;
+      const tW = b.sizeW*ts, tD = b.sizeD*ts;
+      const group = bt.modelMode === 'glb' && bt.glbDataUrl
+        ? this._loadGlb(bt, tW, b.height, tD)
+        : this._buildProcedural(bt, tW, b.height, tD);
+      group.position.set(-W/2+b.col*ts+tW/2, 0, -D/2+b.row*ts+tD/2);
+      this.scene.add(group);
+      this.meshes[b.id] = group;
+    }
+  }
+
+  _buildProcedural(bt, tW, tH, tD) {
+    const group = new THREE.Group();
+    for (const layer of (bt.procedureDef || [])) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(layer.color || bt.color),
+        roughness: layer.roughness ?? 0.6,
+        metalness: layer.metalness ?? 0.05,
+      });
+      const pos = [(layer.ox||0)*tW, (layer.oy||.5)*tH, (layer.oz||0)*tD];
+      let mesh;
+      if (layer.type === 'box') {
+        mesh = new THREE.Mesh(new THREE.BoxGeometry((layer.wx||.8)*tW,(layer.wy||.5)*tH,(layer.wz||.8)*tD), mat);
+      } else if (layer.type === 'roof') {
+        const hw=(layer.wx||.9)*tW/2, gh=(layer.wy||.35)*tH, hd=(layer.wz||.9)*tD/2;
+        const verts=new Float32Array([-hw,0,-hd, hw,0,-hd, hw,0,hd, -hw,0,hd, 0,gh,-hd, 0,gh,hd]);
+        const idx=new Uint16Array([0,4,1, 1,4,5, 1,5,2, 2,5,3, 3,5,4, 3,4,0, 0,1,2, 0,2,3]);
+        const geo=new THREE.BufferGeometry();
+        const posAttr=new THREE.BufferAttribute(verts,3);
+        posAttr.setUsage(THREE.StaticDrawUsage);
+        geo.setAttribute('position',posAttr);
+        geo.setIndex(new THREE.BufferAttribute(idx,1));
+        geo.computeVertexNormals();
+        mesh = new THREE.Mesh(geo, mat);
+      } else if (layer.type === 'cylinder') {
+        const r=Math.max((layer.rx||.12)*tW,(layer.rz||.12)*tD);
+        mesh = new THREE.Mesh(new THREE.CylinderGeometry(r*.9,r,(layer.ry||.5)*tH,18), mat);
+      } else if (layer.type === 'cone') {
+        const r=Math.max((layer.rx||.18)*tW,(layer.rz||.18)*tD);
+        mesh = new THREE.Mesh(new THREE.ConeGeometry(r,(layer.ry||.5)*tH,16), mat);
+      } else if (layer.type === 'sphere') {
+        const r=Math.max((layer.rx||.25)*tW,(layer.ry||.3)*tH,(layer.rz||.25)*tD)*.85;
+        mesh = new THREE.Mesh(new THREE.SphereGeometry(r,16,12), mat);
+      }
+      if (mesh) { mesh.position.set(...pos); mesh.castShadow=true; mesh.receiveShadow=true; group.add(mesh); }
+    }
+    return group;
+  }
+
+  _loadGlb(bt, tW, tH, tD) {
+    const group = new THREE.Group();
+    const ph = new THREE.Mesh(new THREE.BoxGeometry(tW*.8,tH,tD*.8),new THREE.MeshStandardMaterial({color:new THREE.Color(bt.color),roughness:.5}));
+    ph.position.y = tH/2; group.add(ph);
+    if (bt.glbDataUrl && bt.glbDataUrl !== '[base64_embedded_see_full_export]' && window.GLTFLoader) {
+      const loader = new GLTFLoader();
+      const bytes = Uint8Array.from(atob(bt.glbDataUrl.split(',')[1]), c=>c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes],{type:'model/gltf-binary'}));
+      loader.load(url, gltf => {
+        group.remove(ph);
+        const model = gltf.scene;
+        const sz = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+        model.scale.setScalar((Math.min(tW,tD)*.85/Math.max(sz.x,sz.z))*(bt.glbScale||1));
+        model.position.y = bt.glbOffsetY || 0;
+        model.rotation.y = (bt.glbRotY||0)*Math.PI/180;
+        model.traverse(c=>{if(c.isMesh){c.castShadow=true;c.receiveShadow=true;}});
+        group.add(model);
+        URL.revokeObjectURL(url);
+      });
+    }
+    return group;
+  }
+
+  clear() { Object.values(this.meshes).forEach(g=>this.scene.remove(g)); this.meshes={}; }
+}
+
+export { ISOMapRenderer, MAP_DATA };
+`;
+}
+
+function openModal(){document.getElementById('modalOverlay').classList.add('open');switchTab('json');}
+function closeModal(){document.getElementById('modalOverlay').classList.remove('open');}
+function switchTab(tab){
+  currentExportTab=tab;
+  document.getElementById('tabJson').classList.toggle('active',tab==='json');
+  document.getElementById('tabRenderer').classList.toggle('active',tab==='renderer');
+  document.getElementById('jsonOutput').value=tab==='json'?JSON.stringify(buildMapJSON(),null,2):buildRendererJS();
+}
+function copyOutput(){navigator.clipboard.writeText(document.getElementById('jsonOutput').value).then(()=>notify('Copied to clipboard!'));}
+function downloadOutput(){
+  const content=document.getElementById('jsonOutput').value,fname=currentExportTab==='json'?'map-data.json':'iso-map-renderer.js';
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([content],{type:'text/plain'})); a.download=fname; a.click();
+}
+function openImport(){document.getElementById('importModal').classList.add('open');}
+function closeImport(){document.getElementById('importModal').classList.remove('open');}
+function doImport(){
+  try{
+    const data=JSON.parse(document.getElementById('importInput').value);
+    if(!data.config||!data.buildings) throw new Error('Invalid format');
+    Object.keys(mapState.placed).forEach(id=>deleteBuilding(id));
+    GRID_COLS=data.config.cols;GRID_ROWS=data.config.rows;TILE_SIZE=data.config.tileSize;
+    document.getElementById('cfgCols').value=GRID_COLS;document.getElementById('cfgRows').value=GRID_ROWS;document.getElementById('cfgTileSize').value=TILE_SIZE;
+    if(data.buildingTypes) buildingTypes=data.buildingTypes;
+    buildGrid();resize();
+    for(const b of data.buildings){
+      for(let c=b.col;c<b.col+b.sizeW;c++) for(let r=b.row;r<b.row+b.sizeD;r++){
+        mapState.grid[`${c},${r}`]=b.id;const t=gridTileMeshes[`${c},${r}`];if(t) t.material.color.set(0x1a2030);
+      }
+      mapState.placed[b.id]=b; createBuildingMesh(b);
+    }
+    updateUI();closeImport();notify(`Imported ${data.buildings.length} buildings`);
+  }catch(err){alert('Import failed: '+err.message);}
+}
+
+// ═══════════════════════════════════════════════════
+//  FFT-STYLE TACTICAL CURSOR SYSTEM
+// ═══════════════════════════════════════════════════
+let cursorCol = 0, cursorRow = 0;
+let cursorGroup = null;
+let cursorPhase = 0; // animation time
+
+function buildCursorMesh() {
+  if (cursorGroup) { scene.remove(cursorGroup); cursorGroup = null; }
+  cursorGroup = new THREE.Group();
+
+  const S = TILE_SIZE * 0.5;   // half tile
+  const ARM = S * 0.38;        // corner arm length
+  const GAP = S * 0.08;        // gap from center to corner
+  const Y = 0.06;
+
+  // 4 corners × 2 lines each = 8 lines
+  const corners = [
+    { x: -S+GAP, z: -S+GAP, dx:  1, dz:  1 },
+    { x:  S-GAP, z: -S+GAP, dx: -1, dz:  1 },
+    { x: -S+GAP, z:  S-GAP, dx:  1, dz: -1 },
+    { x:  S-GAP, z:  S-GAP, dx: -1, dz: -1 },
+  ];
+
+  const mat = () => new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1 });
+
+  for (const c of corners) {
+    // horizontal arm
+    const gh = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(c.x, Y, c.z),
+      new THREE.Vector3(c.x + c.dx * ARM, Y, c.z)
+    ]);
+    cursorGroup.add(new THREE.Line(gh, mat()));
+    // vertical arm
+    const gv = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(c.x, Y, c.z),
+      new THREE.Vector3(c.x, Y, c.z + c.dz * ARM)
+    ]);
+    cursorGroup.add(new THREE.Line(gv, mat()));
+  }
+
+  // Soft fill plane
+  const fillGeo = new THREE.PlaneGeometry(TILE_SIZE - 0.12, TILE_SIZE - 0.12);
+  const fillMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.04, depthWrite: false });
+  const fill = new THREE.Mesh(fillGeo, fillMat);
+  fill.rotation.x = -Math.PI / 2;
+  fill.position.y = 0.03;
+  cursorGroup.add(fill);
+
+  scene.add(cursorGroup);
+  _setCursorWorldPos();
+}
+
+function _setCursorWorldPos() {
+  if (!cursorGroup) return;
+  const W = GRID_COLS * TILE_SIZE, D = GRID_ROWS * TILE_SIZE;
+  cursorGroup.position.set(
+    -W/2 + cursorCol * TILE_SIZE + TILE_SIZE/2,
+    0,
+    -D/2 + cursorRow * TILE_SIZE + TILE_SIZE/2
+  );
+}
+
+function moveCursor(dc, dr) {
+  const nc = Math.max(0, Math.min(GRID_COLS-1, cursorCol + dc));
+  const nr = Math.max(0, Math.min(GRID_ROWS-1, cursorRow + dr));
+  cursorCol = nc; cursorRow = nr;
+  _setCursorWorldPos();
+  updateCursorHUD();
+  // Reset blink on move for snappy feedback
+  cursorPhase = 0;
+}
+
+function setCursorTo(col, row) {
+  cursorCol = Math.max(0, Math.min(GRID_COLS-1, col));
+  cursorRow = Math.max(0, Math.min(GRID_ROWS-1, row));
+  _setCursorWorldPos();
+  updateCursorHUD();
+}
+
+function updateCursorHUD() {
+  document.getElementById('hudCoord').textContent = `( ${cursorCol}, ${cursorRow} )`;
+  const id = mapState.grid[`${cursorCol},${cursorRow}`];
+  if (id && mapState.placed[id]) {
+    const p = mapState.placed[id];
+    document.getElementById('hudTile').textContent = p.emoji + ' ' + p.name;
+    document.getElementById('hudDetail').style.display = 'block';
+    document.getElementById('hudDetail').textContent =
+      `ID    : ${p.id}\nOrigin: [${p.col}, ${p.row}]\nSize  : ${p.sizeW} × ${p.sizeD} tiles\nHeight: ${p.height} u`;
+  } else {
+    document.getElementById('hudTile').textContent = 'EMPTY';
+    document.getElementById('hudDetail').style.display = 'none';
+  }
+}
+
+// Animate cursor blink — called from main animate loop
+let _lastCursorT = 0;
+function animateCursor(nowMs) {
+  if (!cursorGroup) return;
+  const dt = (nowMs - _lastCursorT) / 1000;
+  _lastCursorT = nowMs;
+  cursorPhase = (cursorPhase + dt) % 1.2;
+
+  // Blink pattern: on 0.75s, off 0.18s, on, repeat (like FFT)
+  const cycle = cursorPhase % 0.93;
+  const visible = cycle < 0.75;
+  const alpha = visible ? 1 : 0;
+  const fillAlpha = visible ? 0.05 : 0;
+
+  cursorGroup.children.forEach((c, i) => {
+    if (c.isLine && c.material) c.material.opacity = alpha;
+    if (c.isMesh && c.material) c.material.opacity = fillAlpha;
+  });
+
+  // Also pulse the HUD blink dot
+  const dot = document.getElementById('cursorBlink');
+  if (dot) dot.style.opacity = visible ? 1 : 0;
+}
+
+// ── CURSOR ACTION ─────────────────────────────────
+function triggerCursorAction() {
+  const col = cursorCol, row = cursorRow;
+  if (currentMode === 'place') placeBuilding(col, row);
+  else if (currentMode === 'erase') eraseAt(col, row);
+  else if (currentMode === 'select') {
+    const id = mapState.grid[`${col},${row}`];
+    selectBuilding(id || null);
+  }
+}
+
+// ── PATCH: override animate to include cursor animation ───
+const _origAnimate = animate;
+(function patchAnimate() {
+  // Cancel old loop and restart with cursor
+  // We patch by redefining animate after initThree calls it
+})();
+
+// ── PATCH: setupEvents to add WASD + arrow + click-to-cursor ─
+const _origSetupEvents = setupEvents;
+function setupEvents() {
+  const canvas = document.getElementById('three-canvas');
+
+  canvas.addEventListener('mousemove', e => {
+    if (isPanning) {
+      camera.position.x -= (e.clientX - panStart.x) * 0.044;
+      camera.position.z -= (e.clientY - panStart.y) * 0.044;
+      panStart = { x: e.clientX, y: e.clientY }; return;
+    }
+    const wp = getGround(e); if (!wp) return;
+    const { col, row } = worldToCell(wp.x, wp.z);
+    if (col >= 0 && col < GRID_COLS && row >= 0 && row < GRID_ROWS) {
+      setCursorTo(col, row);
+      if (currentMode === 'place') updatePreview(col, row);
+    }
+  });
+
+  canvas.addEventListener('mousedown', e => {
+    if (e.button === 1 || e.button === 2) { isPanning = true; panStart = { x: e.clientX, y: e.clientY }; e.preventDefault(); return; }
+    const wp = getGround(e); if (!wp) return;
+    const { col, row } = worldToCell(wp.x, wp.z);
+    if (col < 0 || col >= GRID_COLS || row < 0 || row >= GRID_ROWS) return;
+    setCursorTo(col, row);
+    triggerCursorAction();
+  });
+
+  canvas.addEventListener('mouseup', () => isPanning = false);
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('wheel', e => {
+    const f = e.deltaY > 0 ? 1.12 : .88;
+    camera.left *= f; camera.right *= f; camera.top *= f; camera.bottom *= f;
+    camera.updateProjectionMatrix(); e.preventDefault();
+  }, { passive: false });
+
+  window.addEventListener('resize', resize);
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    // ── Cursor movement ──
+    if (e.key === 'ArrowUp'    || e.key === 'w' || e.key === 'W') { moveCursor( 0, -1); e.preventDefault(); return; }
+    if (e.key === 'ArrowDown'  || e.key === 's' || e.key === 'S') { moveCursor( 0,  1); e.preventDefault(); return; }
+    if (e.key === 'ArrowLeft'  || e.key === 'a' || e.key === 'A') { moveCursor(-1,  0); e.preventDefault(); return; }
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { moveCursor( 1,  0); e.preventDefault(); return; }
+    // ── Confirm action ──
+    if (e.key === 'Enter' || e.key === ' ') { triggerCursorAction(); e.preventDefault(); return; }
+    // ── Mode ──
+    if (e.key === 'p' || e.key === 'P') setMode('place');
+    if (e.key === 'e' || e.key === 'E') setMode('erase');
+    if (e.key === 'x' || e.key === 'X') setMode('select');
+    if (e.key === 'd' || e.key === 'D') toggleDebug();
+    if (e.key === 'Delete') deleteSelected();
+  });
+}
+
+// ── PATCH animate to call animateCursor ──────────────
+function animate(nowMs) {
+  requestAnimationFrame(animate);
+  animateCursor(nowMs || 0);
+  renderer.render(scene, camera);
+  updateAllDebugLabels();
+}
+
+// ── REBUILD CURSOR on grid change ────────────────────
+const _origBuildGrid = buildGrid;
+function buildGrid() {
+  _origBuildGrid();
+  if (scene) buildCursorMesh();
+}
+
+// ═══════════════════════════════════════════════════
+//  EXPORT MAP MODAL
+// ═══════════════════════════════════════════════════
+function buildMapExportJSON() {
+  return {
+    version: '2.0.0',
+    meta: {
+      created: new Date().toISOString(),
+      tool: 'ISO Map Editor v2',
+      gridCols: GRID_COLS,
+      gridRows: GRID_ROWS,
+    },
+    config: { cols: GRID_COLS, rows: GRID_ROWS, tileSize: TILE_SIZE },
+    buildingTypes: buildingTypes,
+    buildings: Object.values(mapState.placed),
+  };
+}
+
+function openExportMapModal() {
+  // Create modal on-the-fly if not present
+  let m = document.getElementById('exportMapModal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'exportMapModal';
+    m.className = 'modal-overlay';
+    m.innerHTML = `
+      <div class="modal" style="width:620px">
+        <div class="modal-header">
+          <div class="modal-title">⬇ EXPORT MAP JSON</div>
+          <button class="btn" onclick="document.getElementById('exportMapModal').classList.remove('open')">✕</button>
+        </div>
+        <div class="modal-body">
+          <div style="font-size:9px;color:var(--text-dim);margin-bottom:10px;line-height:1.8">
+            This JSON contains your complete map — building types, procedural definitions, placed objects, and grid config.
+            Use <code style="color:var(--accent)">iso-map-renderer.js</code> to load it into any Three.js project.
+          </div>
+          <textarea class="json-out" id="exportMapOut" readonly style="height:340px"></textarea>
+        </div>
+        <div class="modal-footer">
+          <button class="btn success" onclick="navigator.clipboard.writeText(document.getElementById('exportMapOut').value).then(()=>notify('Copied!'))">COPY</button>
+          <button class="btn success" onclick="(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([document.getElementById('exportMapOut').value],{type:'application/json'}));a.download='isomap-'+Date.now()+'.json';a.click();notify('Downloaded!')})()">DOWNLOAD .json</button>
+          <button class="btn" onclick="document.getElementById('exportMapModal').classList.remove('open')">CLOSE</button>
+        </div>
+      </div>`;
+    document.body.appendChild(m);
+  }
+  document.getElementById('exportMapOut').value = JSON.stringify(buildMapExportJSON(), null, 2);
+  m.classList.add('open');
+}
+
+// ── INIT ─────────────────────────────────────
+initThree();
+buildCursorMesh();
+updateCursorHUD();
+updateUI();
+selectBuildingType('residential');
+</script>
+</body>
+</html>
